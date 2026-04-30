@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Haunted Hospital Escape — Detective Marcus Hale</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;900&family=Share+Tech+Mono&display=swap');
+
+:root {
+  --blood:     #8b0000;
+  --blood2:    #b01010;
+  --dark:      #050608;
+  --dim:       #0c0e12;
+  --surface:   #111418;
+  --blue-dark: #0a0f1a;
+  --green-dim: #0d1610;
+  --text:      #9aacb8;
+  --muted:     #3a4550;
+  --faded:     #1e2530;
+  --font-title: 'Cinzel', serif;
+  --font-mono:  'Share Tech Mono', monospace;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--dark);
+  color: var(--text);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+  cursor: default;
+  user-select: none;
+}
+
+/* ── MAIN CANVAS ── */
+#gameCanvas {
+  position: absolute; top:0; left:0;
+  width:100%; height:100%;
+  display: block;
+}
+
+/* ── ATMOSPHERIC OVERLAYS ── */
+.atmo { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+
+#scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 1px,
+    transparent 1px, transparent 3px
+  );
+  z-index: 10;
+}
+
+#vignette {
+  background: radial-gradient(ellipse at 50% 60%, transparent 30%, rgba(0,0,0,0.88) 100%);
+  z-index: 11;
+}
+
+#grain { z-index: 12; opacity: 0.03; }
+
+#flicker { z-index: 13; opacity: 0; background: rgba(255,255,255,0.04); transition: opacity 0.04s; }
+#bloodscreen { z-index: 14; opacity: 0; background: rgba(100,0,0,0.25); transition: opacity 0.5s; }
+#ghostpulse { z-index: 15; opacity: 0; background: rgba(140,160,200,0.1); transition: opacity 0.2s; }
+#blackout { z-index: 50; opacity: 0; background: #000; transition: opacity 1s; pointer-events:none; }
+
+/* ── TITLE SCREEN ── */
+#title-screen {
+  position: absolute; top:0; left:0; width:100%; height:100%;
+  background: #000;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 200;
+  overflow: hidden;
+}
+
+#title-screen::before {
+  content:'';
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.08) 0px, rgba(0,0,0,0.08) 1px, transparent 1px, transparent 3px);
+  pointer-events: none;
+}
+
+#title-bg-art {
+  position: absolute; top:0; left:0; width:100%; height:100%;
+  pointer-events: none;
+}
+
+.t-eyebrow {
+  font-family: var(--font-mono);
+  font-size: clamp(9px,1.2vw,12px);
+  letter-spacing: 7px;
+  color: #1a2030;
+  margin-bottom: 18px;
+  animation: tFade 1.2s ease 0.3s both;
+  z-index: 1;
+}
+
+.t-main {
+  font-family: var(--font-title);
+  font-size: clamp(30px,7vw,86px);
+  font-weight: 900;
+  line-height: 0.9;
+  text-align: center;
+  color: #c8d0d8;
+  letter-spacing: 3px;
+  text-shadow:
+    0 0 60px rgba(139,0,0,0.6),
+    0 0 120px rgba(139,0,0,0.2),
+    0 2px 4px rgba(0,0,0,0.9);
+  animation: tFade 1.2s ease 0.8s both;
+  z-index: 1;
+}
+
+.t-main span { color: var(--blood2); }
+
+.t-sub {
+  font-family: var(--font-mono);
+  font-size: clamp(9px,1.3vw,13px);
+  letter-spacing: 6px;
+  color: #222a35;
+  margin-top: 12px;
+  margin-bottom: 36px;
+  animation: tFade 1.2s ease 1.2s both;
+  z-index: 1;
+  text-align: center;
+}
+
+.t-divider {
+  width: 120px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--blood), transparent);
+  margin-bottom: 28px;
+  animation: tFade 1s ease 1.5s both;
+  z-index: 1;
+}
+
+.t-lore {
+  max-width: 480px;
+  font-size: clamp(9px,1.2vw,12px);
+  line-height: 2;
+  color: #22303a;
+  text-align: center;
+  padding: 0 30px;
+  margin-bottom: 44px;
+  animation: tFade 1s ease 1.8s both;
+  z-index: 1;
+}
+
+.t-lore em { color: #334050; font-style: normal; }
+
+.t-start {
+  font-family: var(--font-mono);
+  font-size: clamp(10px,1.3vw,13px);
+  letter-spacing: 5px;
+  color: var(--blood);
+  background: transparent;
+  border: 1px solid #3a0000;
+  padding: 14px 52px;
+  cursor: pointer;
+  pointer-events: all;
+  transition: all 0.4s;
+  animation: tFade 1s ease 2.2s both, glow-pulse 3s ease infinite 3s;
+  z-index: 1;
+  position: relative;
+}
+
+.t-start::before {
+  content: '';
+  position: absolute; top:-1px; left:-1px; right:-1px; bottom:-1px;
+  border: 1px solid transparent;
+  transition: all 0.4s;
+}
+
+.t-start:hover {
+  background: rgba(139,0,0,0.15);
+  border-color: var(--blood);
+  color: #ddd;
+  box-shadow: 0 0 30px rgba(139,0,0,0.5), inset 0 0 20px rgba(139,0,0,0.1);
+  letter-spacing: 7px;
+}
+
+.t-keys {
+  margin-top: 28px;
+  display: flex; gap: 24px; flex-wrap: wrap; justify-content: center;
+  font-size: 9px; letter-spacing: 3px; color: #151e28;
+  animation: tFade 1s ease 2.6s both;
+  z-index: 1;
+  padding: 0 20px;
+}
+
+@keyframes tFade { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+@keyframes glow-pulse { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 20px rgba(139,0,0,0.35)} }
+
+/* ── HUD ── */
+#hud {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  pointer-events:none;
+  display:none;
+  z-index: 20;
+}
+
+/* Camera label */
+#cam-label {
+  position:absolute; top:16px; left:20px;
+  font-size:9px; letter-spacing:4px; color:#1a2530;
+}
+
+/* Location */
+#location {
+  position:absolute; top:16px; left:50%; transform:translateX(-50%);
+  font-family: var(--font-title);
+  font-size: clamp(9px,1.5vw,13px);
+  font-weight:400; letter-spacing:5px; color:#2a3845;
+  white-space:nowrap; text-align:center;
+}
+
+/* Minimap */
+#map-wrap {
+  position:absolute; top:14px; right:16px;
+  background: rgba(4,6,10,0.85);
+  border: 1px solid #0d1520;
+  padding: 6px 6px 2px;
+}
+
+#minimapCanvas { display:block; }
+#map-title { font-size:7px; letter-spacing:3px; color:#111820; text-align:center; padding:3px 0 1px; }
+
+/* Bottom HUD bar */
+#hud-bottom {
+  position:absolute; bottom:0; left:0; right:0;
+  padding: 0 20px 14px;
+  background: linear-gradient(transparent, rgba(0,0,0,0.92));
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 10px;
+}
+
+/* Stat bars */
+.stat-col { display:flex; flex-direction:column; gap:5px; min-width:90px; }
+.stat-col.right { align-items:flex-end; }
+
+.stat-name { font-size:7px; letter-spacing:4px; color:#151e28; }
+.bar-track {
+  width:90px; height:2px;
+  background:#080c10;
+  border:1px solid #0d1420;
+  position:relative; overflow:hidden;
+}
+.bar-fill {
+  height:100%;
+  position:relative;
+  transition: width 0.6s ease;
+}
+.bar-fill::after {
+  content:''; position:absolute; right:0; top:0; bottom:0;
+  width:3px; background:rgba(255,255,255,0.25);
+}
+#hfill { background: var(--blood); }
+#sfill { background: #2a1070; }
+.stat-num { font-size:8px; color:#1a2530; }
+
+/* Ammo */
+#ammo-mid {
+  display:flex; flex-direction:column; align-items:center; gap:2px;
+  flex:1; max-width:120px; margin:0 auto;
+}
+#ammo-icon { font-size:8px; letter-spacing:4px; color:#1a2530; }
+#ammo-num {
+  font-family: var(--font-title);
+  font-size: clamp(28px,5vw,46px);
+  font-weight:600;
+  color: var(--blood);
+  line-height:1;
+  text-shadow: 0 0 12px rgba(139,0,0,0.4);
+}
+#ammo-num.empty { color:#555; }
+#ammo-num.critical { color:#ff3300; animation: blink 0.6s step-end infinite; }
+
+/* Nav buttons */
+#nav-wrap {
+  position:absolute; bottom:85px; left:20px;
+  display:grid;
+  grid-template-columns: 44px 44px 44px;
+  grid-template-rows: 44px 44px;
+  gap:3px;
+  pointer-events:all;
+}
+
+.nb {
+  background: rgba(4,6,10,0.8);
+  border: 1px solid #0d1520;
+  color: #1a2535;
+  font-size:14px;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer;
+  transition: all 0.15s;
+}
+.nb:hover { color:#3a5060; border-color:#1a2a3a; }
+.nb:active { color:var(--blood); border-color:var(--blood); transform:scale(0.91); background:rgba(139,0,0,0.1); }
+
+/* Action buttons */
+#act-wrap {
+  position:absolute; bottom:85px; right:20px;
+  display:flex; flex-direction:column; gap:5px;
+  pointer-events:all;
+}
+
+.ab {
+  font-family: var(--font-mono);
+  font-size:9px; letter-spacing:2px;
+  color:#1a2535;
+  background: rgba(4,6,10,0.8);
+  border:1px solid #0d1520;
+  padding:8px 14px;
+  cursor:pointer;
+  transition:all 0.2s;
+  text-align:right; white-space:nowrap;
+}
+.ab:hover { color:#6a8898; border-color:#1a2a3a; }
+.ab:active { color:var(--blood); border-color:var(--blood); }
+.ab kbd { color:#0d1825; margin-right:6px; }
+
+/* Message box */
+#msgbox {
+  position:absolute; bottom:82px; left:50%; transform:translateX(-50%);
+  background: rgba(4,6,10,0.94);
+  border-left:2px solid var(--blood);
+  border-top:1px solid #0d1520;
+  border-right:1px solid #0d1520;
+  border-bottom:1px solid #0d1520;
+  padding:12px 18px;
+  max-width: min(520px,80vw);
+  width:85%;
+  display:none;
+  pointer-events:none;
+}
+#msg-cat {
+  font-size:7px; letter-spacing:5px;
+  color:var(--blood); margin-bottom:5px;
+}
+#msg-body {
+  font-size: clamp(9px,1.3vw,11px);
+  color:#5a7080; line-height:1.8;
+}
+
+/* Examine/ghost alert */
+#alert-band {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  font-family: var(--font-mono);
+  font-size:9px; letter-spacing:5px; color:rgba(139,0,0,0.5);
+  display:none; pointer-events:none;
+  animation: blink 0.5s step-end infinite;
+}
+
+/* Evidence Panel */
+#ev-panel {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  background: rgba(3,5,8,0.97);
+  display:none; flex-direction:column;
+  z-index:100; pointer-events:all;
+  overflow:hidden;
+}
+#ev-header {
+  padding:28px 36px 16px;
+  border-bottom:1px solid #0a1018;
+  display:flex; justify-content:space-between; align-items:center;
+  flex-shrink:0;
+}
+#ev-header h3 {
+  font-family:var(--font-title);
+  font-size:clamp(13px,2vw,20px);
+  font-weight:600; letter-spacing:4px; color:#2a3a48;
+}
+#ev-meta { font-size:8px; letter-spacing:3px; color:#0d1820; }
+#ev-scroll {
+  overflow-y:auto; flex:1; padding:18px 36px;
+}
+#ev-scroll::-webkit-scrollbar { width:2px; }
+#ev-scroll::-webkit-scrollbar-thumb { background:var(--blood); }
+.ev-card {
+  border:1px solid #0a1018;
+  border-left:2px solid #1a0000;
+  padding:12px 16px; margin-bottom:7px;
+  transition:all 0.2s;
+}
+.ev-card:hover { border-left-color:var(--blood); background:rgba(139,0,0,0.03); }
+.ev-card h4 {
+  font-family:var(--font-title);
+  font-size:clamp(9px,1.3vw,12px);
+  font-weight:400; letter-spacing:3px; color:#2a3848; margin-bottom:5px;
+}
+.ev-card p { font-size:clamp(8px,1.1vw,10px); color:#1e2c38; line-height:1.7; }
+#ev-footer {
+  padding:12px 36px; border-top:1px solid #0a1018;
+  display:flex; justify-content:space-between; align-items:center;
+  flex-shrink:0;
+}
+#ev-count { font-size:8px; letter-spacing:3px; color:#0d1820; }
+.close-btn {
+  font-family:var(--font-mono); font-size:10px; letter-spacing:3px;
+  color:#1a2535; background:transparent; border:1px solid #0d1520;
+  padding:7px 20px; cursor:pointer; transition:all 0.2s; pointer-events:all;
+}
+.close-btn:hover { color:var(--blood); border-color:var(--blood); }
+
+/* Ending */
+#end-screen {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  background:#000; display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  z-index:300; padding:40px; animation:tFade 2s ease;
+}
+#end-tag { font-size:8px; letter-spacing:6px; color:#111820; margin-bottom:16px; }
+#end-title {
+  font-family:var(--font-title);
+  font-size:clamp(20px,4.5vw,54px);
+  font-weight:900; letter-spacing:4px;
+  text-align:center; margin-bottom:20px;
+  text-shadow:0 0 40px currentColor;
+}
+#end-stats { font-size:9px; letter-spacing:4px; color:#111820; margin-bottom:28px; }
+#end-text {
+  max-width:560px; font-size:clamp(9px,1.3vw,12px);
+  color:#222e38; text-align:center; line-height:2.1; margin-bottom:40px;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+</style>
+</head>
+<body>
+
+<!-- ── CANVASES ── -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- ── ATMOSPHERE ── -->
+<div class="atmo" id="scanlines"></div>
+<div class="atmo" id="vignette"></div>
+<canvas class="atmo" id="grain" width="200" height="200"></canvas>
+<div class="atmo" id="flicker"></div>
+<div class="atmo" id="bloodscreen"></div>
+<div class="atmo" id="ghostpulse"></div>
+<div class="atmo" id="blackout"></div>
+
+<!-- ── TITLE ── -->
+<div id="title-screen">
+  <canvas id="title-bg-art"></canvas>
+  <div class="t-eyebrow">CASE FILE #48 — CLASSIFIED — PROGRAM ECHO</div>
+  <div class="t-main">HAUNTED<br><span>HOSPITAL</span><br>ESCAPE</div>
+  <div class="t-sub">A DETECTIVE MARCUS HALE INVESTIGATION</div>
+  <div class="t-divider"></div>
+  <p class="t-lore">
+    Over the past decade, multiple patients and staff vanished<br>
+    from an abandoned hospital. Security footage shows them<br>
+    walking into locked rooms — and never returning.<br><br>
+    <em>Marcus enters alone. Armed, but low on ammunition.<br>
+    The hospital does not behave normally.</em>
+  </p>
+  <button class="t-start" onclick="startGame()">ENTER THE HOSPITAL</button>
+  <div class="t-keys">
+    <span>WASD / ARROWS — MOVE</span>
+    <span>E — COLLECT</span>
+    <span>R — EXAMINE</span>
+    <span>F — CASE FILES</span>
+    <span>SPACE — SHOOT</span>
+  </div>
+</div>
+
+<!-- ── HUD ── -->
+<div id="hud">
+  <div id="cam-label">CAM // FIXED</div>
+  <div id="location">—</div>
+
+  <div id="map-wrap">
+    <canvas id="minimapCanvas" width="120" height="120"></canvas>
+    <div id="map-title">FACILITY — LEVEL B</div>
+  </div>
+
+  <div id="alert-band">⚠ PRESENCE DETECTED</div>
+
+  <div id="hud-bottom">
+    <div class="stat-col">
+      <div class="stat-name">HEALTH</div>
+      <div class="bar-track"><div class="bar-fill" id="hfill" style="width:100%"></div></div>
+      <div class="stat-num" id="hval">100</div>
+    </div>
+
+    <div id="ammo-mid">
+      <div id="ammo-icon">AMMUNITION</div>
+      <div id="ammo-num">12</div>
+    </div>
+
+    <div class="stat-col right">
+      <div class="stat-name">SANITY</div>
+      <div class="bar-track" style="align-self:flex-end"><div class="bar-fill" id="sfill" style="width:100%"></div></div>
+      <div class="stat-num" id="sval">100</div>
+    </div>
+  </div>
+
+  <!-- Nav pad -->
+  <div id="nav-wrap">
+    <div></div>
+    <button class="nb" onclick="move('north')" style="grid-column:2;grid-row:1">▲</button>
+    <div></div>
+    <button class="nb" onclick="move('west')" style="grid-column:1;grid-row:2">◀</button>
+    <button class="nb" onclick="move('south')" style="grid-column:2;grid-row:2">▼</button>
+    <button class="nb" onclick="move('east')" style="grid-column:3;grid-row:2">▶</button>
+  </div>
+
+  <!-- Action buttons -->
+  <div id="act-wrap">
+    <button class="ab" onclick="examineRoom()"><kbd>[R]</kbd>EXAMINE</button>
+    <button class="ab" onclick="collectEvidence()"><kbd>[E]</kbd>COLLECT</button>
+    <button class="ab" onclick="toggleEvidence()"><kbd>[F]</kbd>CASE FILES</button>
+    <button class="ab" onclick="shoot()"><kbd>[SPC]</kbd>SHOOT</button>
+  </div>
+
+  <div id="msgbox">
+    <div id="msg-cat">OBSERVATION</div>
+    <div id="msg-body"></div>
+  </div>
+</div>
+
+<!-- ── EVIDENCE PANEL ── -->
+<div id="ev-panel">
+  <div id="ev-header">
+    <h3>// CASE FILES — DET. HALE, M.</h3>
+    <div id="ev-meta">PROGRAM ECHO INVESTIGATION · CASE #48</div>
+  </div>
+  <div id="ev-scroll"><div id="ev-list"></div></div>
+  <div id="ev-footer">
+    <div id="ev-count">NO EVIDENCE DOCUMENTED</div>
+    <button class="close-btn" onclick="toggleEvidence()">CLOSE [F]</button>
+  </div>
+</div>
+
+<!-- ── ENDING ── -->
+<div id="end-screen">
+  <div id="end-tag">CASE CONCLUSION // FILE #48</div>
+  <div id="end-title"></div>
+  <div id="end-stats"></div>
+  <div id="end-text"></div>
+  <button class="t-start" onclick="restartGame()">REINVESTIGATE</button>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  WORLD DATA — based on Sylvain's milestones
+// ════════════════════════════════════════════════════
+
+const ROOMS = {
+  entrance: {
+    name:'HOSPITAL ENTRANCE',
+    desc:'Broken glass crunches underfoot. The reception desk is overturned, papers scattered. Emergency lights strobe weakly. Someone left in a hurry — or was dragged out. The building already feels wrong.',
+    bg:[10,14,18], floor:[14,18,22], fog:0.5, threat:0, ghost:false,
+    connections:{ north:'corridor_a', east:'security_office' },
+    items:['badge','intake_log']
+  },
+  corridor_a:{
+    name:'EAST WING CORRIDOR',
+    desc:'Narrow. Cramped. The hallway stretches both directions — dead ends where the blueprint shows exits. Wheelchair tracks in the dust lead nowhere. The fluorescent tube overhead flickers in irregular pulses.',
+    bg:[8,12,18], floor:[12,16,22], fog:0.72, threat:1, ghost:false,
+    connections:{ south:'entrance', north:'operating_room', west:'patient_ward', east:'records_room' },
+    items:['bloodied_chart']
+  },
+  security_office:{
+    name:'SECURITY OFFICE',
+    desc:'Banks of dead monitors, except one. The footage loops: a patient in a gown walks into Room 623 at 3:17 AM. The tape covers twelve nights. Same patient. Same slow walk. He never exits.',
+    bg:[8,16,12], floor:[10,18,14], fog:0.35, threat:0, ghost:false,
+    connections:{ west:'entrance', north:'basement_stairs' },
+    items:['security_tape','access_card']
+  },
+  operating_room:{
+    name:'OPERATING THEATER — OR-4',
+    desc:'Surgical instruments laid out mid-procedure, untouched for years. The restraint straps on the table are worn — recently used. Written on the ceiling in iodine, only visible from the table: something Marcus cannot yet read.',
+    bg:[20,10,10], floor:[24,12,12], fog:0.58, threat:2, ghost:true,
+    connections:{ south:'corridor_a', east:'pharmacy' },
+    items:['surgical_notes','ceiling_message']
+  },
+  patient_ward:{
+    name:'PATIENT WARD — LEVEL 2',
+    desc:'Twelve beds. Personal belongings still on the nightstands. Photographs, unfinished letters, medication bottles. None of these people were discharged. Their things sit waiting, as if they went for a walk.',
+    bg:[10,12,18], floor:[12,15,22], fog:0.68, threat:1, ghost:false,
+    connections:{ east:'corridor_a', north:'nurses_station' },
+    items:['patient_photo','unfinished_letter','pill_bottle']
+  },
+  records_room:{
+    name:'MEDICAL RECORDS',
+    desc:'Ransacked filing cabinets. Most folders empty. One sealed drawer reads CLASSIFIED — PROGRAM ECHO in a federal stamp. A government seal Marcus has never seen before in his career.',
+    bg:[8,11,20], floor:[10,13,24], fog:0.32, threat:0, ghost:false,
+    connections:{ west:'corridor_a', north:'directors_office' },
+    items:['program_echo_fragment','patient_list','erased_file']
+  },
+  directors_office:{
+    name:"DR. VOSS'S OFFICE",
+    desc:"Personal files burned in the wastebasket. One framed letter on the wall survived — from a federal department. The agency seal is real. The agency does not officially exist in any public record Marcus has ever seen.",
+    bg:[18,10,10], floor:[22,12,12], fog:0.42, threat:1, ghost:false,
+    connections:{ south:'records_room', west:'nurses_station', north:'hidden_lab' },
+    items:['federal_letter','personal_diary','photo_of_subjects']
+  },
+  nurses_station:{
+    name:"NURSES' STATION",
+    desc:"Medication logs show dosages six times the safe maximum — every patient, every day. A personal journal hidden under the desk describes patients 'choosing to stay.' The last entry is smeared. Written fast.",
+    bg:[10,16,12], floor:[12,20,14], fog:0.60, threat:1, ghost:false,
+    connections:{ south:'patient_ward', east:'directors_office', north:'room_623' },
+    items:['nurse_journal','medication_log','smeared_entry']
+  },
+  pharmacy:{
+    name:'HOSPITAL PHARMACY',
+    desc:'Shelves mostly bare. One compound — unlabeled, in dark glass vials — was manufactured here rather than ordered. The formula written on the far wall is unlike anything Marcus has encountered. Not in any database.',
+    bg:[8,18,14], floor:[10,22,16], fog:0.48, threat:0, ghost:false,
+    connections:{ west:'operating_room', north:'hidden_lab' },
+    items:['vial_compound','formula_fragment','ammo_box']
+  },
+  basement_stairs:{
+    name:'STAIRWELL — SUBLEVEL ACCESS',
+    desc:'The stairs descend into absolute cold. The air drops ten degrees per step. From below — a sound. Not mechanical. Rhythmic. Slow. Almost like a heartbeat. Marcus pauses. Then continues down.',
+    bg:[6,7,10], floor:[8,9,13], fog:0.90, threat:3, ghost:true,
+    connections:{ south:'security_office', down:'basement' },
+    items:[]
+  },
+  room_623:{
+    name:'ROOM 623',
+    desc:"The room from the footage. The blueprint shows a supporting wall here. Instead — a door. One that appears on no floor plan. The handle is warm despite the cold. Unlocked. Something has been waiting for Marcus specifically.",
+    bg:[5,5,9], floor:[7,7,12], fog:0.95, threat:3, ghost:true,
+    connections:{ south:'nurses_station', east:'hidden_lab' },
+    items:['room_note','apparition']
+  },
+  hidden_lab:{
+    name:'SUBLEVEL LABORATORY — PROGRAM ECHO',
+    desc:"This is it. Program Echo. Behavioral conditioning funded off-book. Patients weren't disappearing — they were being erased and given new identities. The ones who refused never left. Six of them are still here. Somewhere below.",
+    bg:[6,6,16], floor:[8,8,20], fog:0.25, threat:2, ghost:false,
+    connections:{ north:"directors_office", west:'pharmacy', up:'exit_point' },
+    items:['echo_manifest','final_file','survivor_recording']
+  },
+  basement:{
+    name:'SUBLEVEL — HOLDING AREA',
+    desc:'Cells. Most empty. One is not. A person inside — alive — who has been here eleven years. They know everything. They have been waiting for someone to find this place. They have been waiting for Marcus specifically.',
+    bg:[12,6,6], floor:[16,8,8], fog:0.85, threat:2, ghost:true,
+    connections:{ up:'basement_stairs', east:'hidden_lab' },
+    items:['survivor_testimony','hidden_files']
+  }
+};
+
+const EVIDENCE = {
+  badge:{ title:'STAFF BADGE — J. MARSH', text:"Employee ID. Nurse, Floor 2. Reported missing June 14, 2014. Never filed as missing by hospital administration — the report was internally suppressed." },
+  intake_log:{ title:'INTAKE LOG — 2013–2014', text:"47 patients admitted over 18 months. Zero official discharges. Zero transfer records. Admissions stopped abruptly in September 2014 with no explanation in any public record." },
+  bloodied_chart:{ title:'PATIENT CHART #44-C', text:"Handwritten note in margin: 'Subject shows resistance to Protocol 7. Escalate to full course.' Signed: Dr. V. Patient name redacted with black ink." },
+  security_tape:{ title:'SECURITY TAPE — 3:17 AM', text:"Same patient, twelve nights. Same walk. Same door. He never exits. On night 13, the external camera feed cuts permanently. Something ended the recording." },
+  access_card:{ title:'SUBLEVEL ACCESS CARD', text:"Cleared for ECHO FACILITY — SUBLEVEL B. Level 5 clearance. Name field: deliberately blank. Expiration: redacted." },
+  surgical_notes:{ title:'OR-4 PROCEDURE LOG', text:"Surgeries not in any patient file. Duration 4–6 hours each. Type listed: 'Memory Reconditioning — Phase II.' Anesthesia marked as classified protocol." },
+  ceiling_message:{ title:'OR-4 CEILING INSCRIPTION', text:"Written in iodine, only visible from the surgical table: THEY DO NOT LEAVE. THEY ARE MADE TO FORGET. I REFUSED. WHO READS THIS NEXT?" },
+  patient_photo:{ title:'RECOVERED PHOTOGRAPH', text:"Family photo. Mother, father, two children. Back reads 'Before' in pencil. The father's face is circled. A different name is written beneath it." },
+  unfinished_letter:{ title:'UNFINISHED PERSONAL LETTER', text:"Dear Sarah — I don't know how much longer I can stand this. They say it's voluntary but I can feel something changing in how I think and I don't — The pen rests in the fold." },
+  pill_bottle:{ title:'COMPOUND X-7 — UNLABELED', text:"Not in any pharmacopoeia. Dosage on the cap: '3x daily until compliance baseline achieved.' Synthesized on-site." },
+  program_echo_fragment:{ title:'PROGRAM ECHO — PARTIAL FILE', text:"Classification: COSMIC SECRET. Objective: behavioral reassignment for 'persons of national security interest.' Consent protocol: classified. Participants: designated." },
+  patient_list:{ title:'PATIENT LIST — CLASSIFIED', text:"47 names. 12 appeared in public missing persons cases. The remaining 35 were never reported missing. They had no one looking. That was by design." },
+  erased_file:{ title:'ERASED RECORD — RECOVERED', text:"Subject 31. Former federal contractor and whistleblower. Admitted under false diagnosis. Status: 'Successfully Reassigned.' New identity confirmed." },
+  federal_letter:{ title:'FEDERAL AUTHORIZATION', text:"Signed authorization for 'experimental behavioral conditioning of national security interest.' The seal is authentic. The agency does not exist in any public record." },
+  personal_diary:{ title:"DR. VOSS'S PRIVATE DIARY", text:"Final entry: 'Forty-one successful reassignments. Six failures. The failures are contained below. I tell myself I was following orders. I hope God can parse the difference. I no longer can.'" },
+  photo_of_subjects:{ title:'POST-PROGRAM PHOTOGRAPHS', text:"41 photographs of individuals living new lives. Smiling. None of them remember this place. The procedure was too thorough. They cannot — even if they want to." },
+  nurse_journal:{ title:"NURSE MARSH'S HIDDEN JOURNAL", text:"I've been documenting everything for eight months. The patients are not here voluntarily. If you're reading this, you've already come inside. The exits are real — the building just makes you think otherwise." },
+  medication_log:{ title:'NARCOTICS ADMINISTRATION LOG', text:"Two columns: prescribed vs actual dosage. The actual column is six times higher for every patient, every day, for the full duration of their stay." },
+  smeared_entry:{ title:"MARSH'S FINAL ENTRY", text:"Partially legible: '...Voss knows I've been writing this down...Room 623 isn't a room, it's a —' The rest is smeared in a handprint." },
+  vial_compound:{ title:'COMPOUND ECHO-7 SAMPLE', text:"Neurochemical agent synthesized on-premises. Function: long-term episodic memory suppression combined with identity suggestibility. Effects are irreversible beyond 6-week dosage." },
+  formula_fragment:{ title:'SYNTHESIS FORMULA — ECHO-7', text:"Known sedative compounds in the base, but the binding agent is completely novel. Someone invented this specifically for this program." },
+  ammo_box:{ title:'9MM AMMUNITION — 8 ROUNDS', text:"Eight rounds on the bottom pharmacy shelf. No dust on the lid. Recently placed. Someone left these here for whoever came looking." },
+  room_note:{ title:'NOTE ON ROOM 623 DOOR', text:"Pinned to the door. The handwriting is unmistakably yours — Marcus Hale's. You have never written this note. It reads: MARCUS. LOOK THROUGH THE DOOR. NOT AT IT." },
+  apparition:{ title:'APPARITION — DOCUMENTED', text:"A figure in the corner. Male, patient gown. He turned and said one word: 'Echo.' Then simply gone. The floor where he stood was warm." },
+  echo_manifest:{ title:'PROGRAM ECHO — FULL MANIFEST', text:"OPERATION ECHO: 1999–2014. Objective: reconditioning of federal whistleblowers, dissidents, protected witnesses. 41 successful. 6 refused. 6 remain on-site. Director: Dr. H. Voss." },
+  final_file:{ title:'CASE FILE — SUBJECT 48', text:"Designation: HALE, MARCUS R. Status: ACTIVE. Assignment: investigative detective. Reason: poses discovery risk to Operation Echo. Recommended resolution: full reconditioning. Date: yesterday." },
+  survivor_recording:{ title:'AUDIO RECORDING — SURVIVOR', text:"Voice, rough from disuse: 'They didn't get all of us. I've been down here eleven years. The exit is real — Level B, east corridor, second door. Go now. Don't stop for anything.'" },
+  survivor_testimony:{ title:'SURVIVOR TESTIMONY — SUBJECT 6', text:"'After three weeks of the compound you can't remember your name. After six weeks, you forget you ever had one. I refused the compound on day one. I've been here ever since.'" },
+  hidden_files:{ title:'COMPLETE OPERATIONAL ARCHIVE', text:"Full history 1999–2014. Dates, names, methods, federal authorization chain, funding pipeline, subject outcomes. Every decision documented. This is the complete truth." }
+};
+
+// ════════════════════════════════════════════════════
+//  GAME STATE
+// ════════════════════════════════════════════════════
+
+let G = {
+  started:false, over:false,
+  room:'entrance',
+  health:100, sanity:100, ammo:12,
+  evidence:[], visited:new Set(['entrance']),
+  ghostSeen:false, turnCount:0, hinted:false,
+  msgTimer:null
+};
+
+// ════════════════════════════════════════════════════
+//  CANVAS & RENDERING
+// ════════════════════════════════════════════════════
+
+const C = document.getElementById('gameCanvas');
+const ctx = C.getContext('2d');
+const MC = document.getElementById('minimapCanvas');
+const mctx = MC.getContext('2d');
+let W,H,F=0;
+
+function resize(){
+  W = C.width = C.offsetWidth;
+  H = C.height = C.offsetHeight;
+}
+window.addEventListener('resize',resize); resize();
+
+// Grain canvas
+const GC = document.getElementById('grain');
+const gctx = GC.getContext('2d');
+(function makeGrain(){
+  const id = gctx.createImageData(200,200);
+  for(let i=0;i<id.data.length;i+=4){
+    const v = Math.random()*255|0;
+    id.data[i]=id.data[i+1]=id.data[i+2]=v;
+    id.data[i+3]=Math.random()*40|0;
+  }
+  gctx.putImageData(id,0,0);
+  GC.style.backgroundImage=`url(${GC.toDataURL()})`;
+})();
+
+// Title background art — animated hospital silhouette
+const TBC = document.getElementById('title-bg-art');
+const tbctx = TBC.getContext('2d');
+function renderTitleBg(){
+  TBC.width = window.innerWidth;
+  TBC.height = window.innerHeight;
+  const t = F*0.008;
+  tbctx.clearRect(0,0,TBC.width,TBC.height);
+
+  // Dark gradient sky
+  const sky = tbctx.createLinearGradient(0,0,0,TBC.height);
+  sky.addColorStop(0,'rgba(4,6,10,1)');
+  sky.addColorStop(1,'rgba(8,12,18,1)');
+  tbctx.fillStyle=sky; tbctx.fillRect(0,0,TBC.width,TBC.height);
+
+  const hw = TBC.width, hh = TBC.height;
+
+  // Hospital silhouette
+  tbctx.fillStyle='rgba(6,8,13,1)';
+  // Main building
+  tbctx.fillRect(hw*0.15, hh*0.35, hw*0.7, hh*0.65);
+  // Left wing
+  tbctx.fillRect(hw*0.05, hh*0.48, hw*0.15, hh*0.52);
+  // Right wing
+  tbctx.fillRect(hw*0.8, hh*0.48, hw*0.15, hh*0.52);
+  // Center tower
+  tbctx.fillRect(hw*0.42, hh*0.2, hw*0.16, hh*0.15);
+
+  // Windows — some flickering
+  for(let r=0;r<6;r++){
+    for(let c=0;c<10;c++){
+      const wx = hw*0.18 + c*(hw*0.066);
+      const wy = hh*0.4 + r*50;
+      const flick = Math.sin(t*3 + r*7+c*11)>0.85 ? 0 : 1;
+      const lit = Math.sin(t*0.5 + r*3.7+c*2.1) > 0.6;
+      if(lit && flick){
+        tbctx.fillStyle=`rgba(180,220,255,${0.04+Math.sin(t*5+r+c)*0.02})`;
+      } else {
+        tbctx.fillStyle='rgba(8,10,15,0.8)';
+      }
+      tbctx.fillRect(wx,wy,18,28);
+    }
+  }
+  // Room 623 — one red window
+  const rx = hw*0.5;
+  tbctx.fillStyle=`rgba(139,0,0,${0.25+Math.sin(t*2.1)*0.12})`;
+  tbctx.fillRect(rx, hh*0.52, 18, 28);
+
+  // Ground mist
+  const mist = tbctx.createLinearGradient(0,hh*0.85,0,hh);
+  mist.addColorStop(0,'rgba(8,14,20,0)');
+  mist.addColorStop(1,'rgba(8,14,20,0.5)');
+  tbctx.fillStyle=mist; tbctx.fillRect(0,hh*0.85,hw,hh*0.15);
+
+  // Vignette
+  const vig = tbctx.createRadialGradient(hw/2,hh/2,hh*0.1,hw/2,hh/2,hw*0.8);
+  vig.addColorStop(0,'rgba(0,0,0,0)'); vig.addColorStop(1,'rgba(0,0,0,0.7)');
+  tbctx.fillStyle=vig; tbctx.fillRect(0,0,hw,hh);
+}
+
+// MINIMAP positions
+const MPOS = {
+  entrance:[60,100], corridor_a:[60,80], security_office:[90,100],
+  operating_room:[60,55], patient_ward:[30,80], records_room:[90,80],
+  directors_office:[90,55], nurses_station:[30,55], pharmacy:[90,38],
+  basement_stairs:[90,88], room_623:[30,35], hidden_lab:[68,26],
+  basement:[90,68], exit_point:[68,16]
+};
+
+function drawMinimap(){
+  mctx.fillStyle='#030508'; mctx.fillRect(0,0,120,120);
+  // Connections
+  mctx.strokeStyle='#0a1018'; mctx.lineWidth=1;
+  Object.entries(ROOMS).forEach(([id,rm])=>{
+    const p=MPOS[id]; if(!p||!G.visited.has(id)) return;
+    Object.values(rm.connections).forEach(d=>{
+      const dp=MPOS[d]; if(!dp||!G.visited.has(d)) return;
+      mctx.beginPath(); mctx.moveTo(p[0],p[1]); mctx.lineTo(dp[0],dp[1]); mctx.stroke();
+    });
+  });
+  // Nodes
+  Object.entries(MPOS).forEach(([id,p])=>{
+    const v=G.visited.has(id), c=G.room===id;
+    mctx.fillStyle = c ? '#8b0000' : v ? '#1a2535' : '#050810';
+    mctx.fillRect(p[0]-4,p[1]-4,8,8);
+    if(c){ mctx.fillStyle='#cc2222'; mctx.fillRect(p[0]-2,p[1]-2,4,4); }
+  });
+}
+
+// ── THIRD-PERSON SCENE RENDERER ──
+// Draws a fixed-camera perspective scene like Resident Evil (overhead-ish angle)
+function renderScene(){
+  const rm = ROOMS[G.room];
+  const t = F*0.016;
+  const [rb,gb,bb] = rm.bg;
+  const [rf,gf,bf] = rm.floor;
+
+  // Room base
+  ctx.fillStyle=`rgb(${rb},${gb},${bb})`; ctx.fillRect(0,0,W,H);
+
+  // Perspective floor (trapezoid like RE fixed camera)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0,H); ctx.lineTo(W,H);
+  ctx.lineTo(W*0.78,H*0.52); ctx.lineTo(W*0.22,H*0.52);
+  ctx.closePath();
+  const fg=ctx.createLinearGradient(0,H*0.52,0,H);
+  fg.addColorStop(0,`rgba(${rf},${gf},${bf},0.7)`);
+  fg.addColorStop(1,`rgba(${rf+10},${gf+10},${bf+8},1)`);
+  ctx.fillStyle=fg; ctx.fill();
+
+  // Floor grid lines (perspective)
+  ctx.strokeStyle=`rgba(${rf-4},${gf-4},${bf-4},0.3)`; ctx.lineWidth=0.5;
+  for(let i=0;i<=8;i++){
+    const lx = W*0.22 + (i/8)*(W*0.56);
+    const rx2 = lx + (W/8)*((1-i/8)*0.3);
+    ctx.beginPath(); ctx.moveTo(i/8*W,H); ctx.lineTo(lx,H*0.52); ctx.stroke();
+  }
+  for(let j=1;j<=4;j++){
+    const fy = H*0.52 + j*(H*0.48/5);
+    const fw = W*0.56*(1-(j/5)*0.5);
+    const fx = W/2 - fw/2;
+    ctx.beginPath(); ctx.moveTo(0,fy+(H-fy)*0.1); ctx.lineTo(W,fy+(H-fy)*0.1); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Back wall
+  ctx.fillStyle=`rgba(${rb+4},${gb+4},${bb+4},1)`;
+  ctx.beginPath();
+  ctx.moveTo(W*0.22,H*0.52); ctx.lineTo(W*0.78,H*0.52);
+  ctx.lineTo(W*0.78,H*0.12); ctx.lineTo(W*0.22,H*0.12);
+  ctx.closePath(); ctx.fill();
+
+  // Side walls
+  ctx.fillStyle=`rgba(${rb-2},${gb-2},${bb-2},1)`;
+  // Left wall
+  ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(W*0.22,H*0.52); ctx.lineTo(W*0.22,H*0.12); ctx.lineTo(0,H*0.08); ctx.closePath(); ctx.fill();
+  // Right wall
+  ctx.beginPath(); ctx.moveTo(W,H); ctx.lineTo(W*0.78,H*0.52); ctx.lineTo(W*0.78,H*0.12); ctx.lineTo(W,H*0.08); ctx.closePath(); ctx.fill();
+
+  // Ceiling
+  const cg = ctx.createLinearGradient(0,0,0,H*0.12);
+  cg.addColorStop(0,`rgba(${rb-6},${gb-6},${bb-6},1)`);
+  cg.addColorStop(1,`rgba(${rb+2},${gb+2},${bb+2},1)`);
+  ctx.fillStyle=cg;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(W,0); ctx.lineTo(W,H*0.08); ctx.lineTo(W*0.22,H*0.12); ctx.lineTo(0,H*0.08); ctx.closePath(); ctx.fill();
+
+  // Ceiling lamp
+  const lampX=W/2+Math.sin(t*1.4)*8, lampY=H*0.08;
+  const flicker=0.85+Math.sin(t*8.1)*0.08+Math.sin(t*15.3)*0.05;
+  if(rm.ambient!=='silence'){
+    ctx.fillStyle=`rgba(60,58,50,${0.7*flicker})`;
+    ctx.fillRect(lampX-22,lampY-4,44,10);
+    ctx.fillStyle=`rgba(200,210,180,${0.22*flicker})`;
+    ctx.fillRect(lampX-16,lampY+6,32,4);
+    const lg=ctx.createRadialGradient(lampX,lampY+10,0,lampX,lampY+10,W*0.35);
+    lg.addColorStop(0,`rgba(180,210,200,${0.08*flicker})`);
+    lg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=lg; ctx.fillRect(0,0,W,H);
+  }
+
+  // Wall details — doors
+  drawDoors(rm,t);
+  // Environmental props
+  drawProps(rm,t,flicker);
+  // MARCUS character (third-person)
+  drawMarcus(t);
+  // Ghost entity if applicable
+  if(rm.ghost&&G.ghostSeen) drawGhost(t);
+  // Room-specific blood / marks
+  drawRoomDetails(rm,t);
+
+  // Fog
+  const fogA=rm.fog;
+  const fogG=ctx.createRadialGradient(W/2,H*0.52,0,W/2,H*0.52,Math.max(W,H)*0.85);
+  fogG.addColorStop(0,`rgba(${rb},${gb},${bb},0)`);
+  fogG.addColorStop(0.4,`rgba(${rb-2},${gb-2},${bb-2},${fogA*0.2})`);
+  fogG.addColorStop(1,`rgba(${rb-3},${gb-3},${bb-3},${fogA})`);
+  ctx.fillStyle=fogG; ctx.fillRect(0,0,W,H);
+
+  // Insanity distortion
+  if(G.sanity<40){
+    const ia=(40-G.sanity)/40*0.15;
+    ctx.fillStyle=`rgba(40,0,60,${ia*Math.abs(Math.sin(t*4))})`;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // Heavy vignette
+  const vig=ctx.createRadialGradient(W/2,H*0.65,H*0.05,W/2,H*0.65,H);
+  vig.addColorStop(0,'rgba(0,0,0,0)');
+  vig.addColorStop(1,`rgba(0,0,0,${0.5+rm.fog*0.3})`);
+  ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
+
+  drawMinimap();
+}
+
+function drawDoors(rm,t){
+  const cx=W/2, wallY=H*0.52, wallT=H*0.12;
+  const exits=Object.keys(rm.connections).length;
+  if(exits===0) return;
+
+  // Center door on back wall
+  const dW=52, dH=100;
+  const dX=cx-dW/2, dY=wallY-dH;
+  ctx.fillStyle=`rgba(${rm.bg[0]-2},${rm.bg[1]-2},${rm.bg[2]-2},0.95)`;
+  ctx.fillRect(dX,dY,dW,dH);
+  ctx.strokeStyle='rgba(40,50,60,0.4)'; ctx.lineWidth=1;
+  ctx.strokeRect(dX,dY,dW,dH);
+  // Door handle
+  ctx.fillStyle='rgba(50,55,45,0.6)';
+  ctx.beginPath(); ctx.arc(dX+dW-8,dY+dH*0.45,3.5,0,Math.PI*2); ctx.fill();
+
+  // Left/right doors on side walls if needed
+  if(exits>2){
+    // Left side door
+    ctx.fillStyle=`rgba(${rm.bg[0]-4},${rm.bg[1]-4},${rm.bg[2]-4},0.85)`;
+    ctx.fillRect(W*0.04,H*0.38,28,70); ctx.strokeRect(W*0.04,H*0.38,28,70);
+    // Right side door
+    ctx.fillRect(W*0.88,H*0.38,28,70); ctx.strokeRect(W*0.88,H*0.38,28,70);
+  }
+}
+
+function drawProps(rm,t,flicker){
+  const baseY=H*0.82;
+
+  switch(G.room){
+    case 'entrance':
+      // Reception desk overturned
+      ctx.save(); ctx.globalAlpha=0.55;
+      ctx.fillStyle='rgba(30,28,22,0.8)';
+      ctx.fillRect(W*0.3,baseY-50,W*0.4,50);
+      ctx.fillStyle='rgba(40,38,28,0.6)';
+      ctx.fillRect(W*0.32,baseY-70,W*0.36,20);
+      // Scattered papers
+      for(let i=0;i<8;i++){
+        ctx.fillStyle='rgba(200,195,180,0.12)';
+        ctx.save(); ctx.translate(W*0.2+i*W*0.08, baseY-5);
+        ctx.rotate(Math.sin(i*2.3)*0.5);
+        ctx.fillRect(-12,-2,24,3); ctx.restore();
+      }
+      ctx.restore();
+      break;
+
+    case 'corridor_a':
+      // Wheelchair
+      ctx.save(); ctx.globalAlpha=0.45;
+      ctx.strokeStyle='rgba(50,60,70,0.7)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(W*0.28,baseY-12,18,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W*0.28+40,baseY-12,18,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='rgba(40,45,50,0.6)';
+      ctx.fillRect(W*0.26,baseY-55,60,35);
+      // Papers on floor
+      for(let i=0;i<10;i++){
+        ctx.fillStyle='rgba(180,185,175,0.08)';
+        ctx.fillRect(W*0.1+i*W*0.08, baseY-3, 22, 3);
+      }
+      ctx.restore();
+      // Flickering wall sconce
+      const sc=Math.random()>0.05?1:0;
+      ctx.fillStyle=`rgba(180,200,160,${0.15*sc*flicker})`;
+      ctx.fillRect(W*0.15,H*0.3,8,12);
+      ctx.fillRect(W*0.78,H*0.3,8,12);
+      break;
+
+    case 'operating_room':
+      // Surgical table
+      ctx.save(); ctx.globalAlpha=0.6;
+      ctx.fillStyle='rgba(45,35,35,0.8)';
+      ctx.fillRect(W*0.35,baseY-60,W*0.3,60);
+      ctx.fillStyle='rgba(60,50,45,0.6)';
+      ctx.fillRect(W*0.36,baseY-70,W*0.28,14);
+      // Instrument tray
+      ctx.strokeStyle='rgba(80,75,70,0.5)'; ctx.lineWidth=1;
+      ctx.strokeRect(W*0.65,baseY-50,40,30);
+      for(let i=0;i<5;i++){
+        ctx.beginPath(); ctx.moveTo(W*0.67+i*7,baseY-48); ctx.lineTo(W*0.67+i*7,baseY-22); ctx.stroke();
+      }
+      // Restraint marks
+      ctx.fillStyle='rgba(80,20,20,0.3)';
+      ctx.fillRect(W*0.37,baseY-58,W*0.1,4);
+      ctx.fillRect(W*0.53,baseY-58,W*0.1,4);
+      ctx.restore();
+      break;
+
+    case 'patient_ward':
+      // Multiple beds
+      for(let i=0;i<3;i++){
+        const bx=W*0.15+i*W*0.27;
+        ctx.save(); ctx.globalAlpha=0.5;
+        ctx.fillStyle='rgba(30,32,40,0.7)';
+        ctx.fillRect(bx,baseY-50,W*0.22,50);
+        ctx.fillStyle='rgba(180,185,195,0.12)'; // sheet
+        ctx.fillRect(bx+4,baseY-52,W*0.22-8,14);
+        ctx.fillStyle='rgba(20,22,30,0.5)'; // frame
+        ctx.fillRect(bx+2,baseY-55,W*0.22-4,6);
+        // Nightstand items
+        ctx.fillStyle='rgba(120,110,90,0.3)';
+        ctx.fillRect(bx+W*0.22+2,baseY-35,14,25);
+        ctx.restore();
+      }
+      break;
+
+    case 'records_room':
+      // Filing cabinets
+      for(let i=0;i<4;i++){
+        const cx2=W*0.15+i*W*0.19;
+        ctx.save(); ctx.globalAlpha=0.55;
+        ctx.fillStyle='rgba(32,38,46,0.8)';
+        ctx.fillRect(cx2,baseY-100,40,100);
+        for(let j=0;j<3;j++){
+          ctx.fillStyle='rgba(50,58,68,0.4)';
+          ctx.fillRect(cx2+5,baseY-88+j*30,30,3);
+          ctx.fillStyle='rgba(70,78,90,0.3)';
+          ctx.fillRect(cx2+5,baseY-75+j*30,30,18);
+        }
+        ctx.restore();
+      }
+      // Classified drawer — red seal
+      ctx.fillStyle='rgba(80,0,0,0.4)';
+      ctx.fillRect(W*0.72,baseY-62,36,22);
+      ctx.fillStyle='rgba(139,0,0,0.3)';
+      ctx.font='7px monospace'; ctx.fillText('CLASSIFIED',W*0.715,baseY-47);
+      break;
+
+    case 'pharmacy':
+      // Shelves
+      for(let r=0;r<3;r++){
+        ctx.save(); ctx.globalAlpha=0.5;
+        ctx.fillStyle='rgba(20,28,24,0.7)';
+        ctx.fillRect(W*0.08,baseY-40-r*35,W*0.84,5);
+        // Sparse items
+        for(let c=0;c<6;c++){
+          if(Math.random()>0.4){
+            ctx.fillStyle=`rgba(${20+c*8},${40+c*6},${30+c*4},0.5)`;
+            ctx.fillRect(W*0.1+c*W*0.13,baseY-55-r*35,12,18);
+          }
+        }
+        ctx.restore();
+      }
+      // Dark vials (the key ones)
+      for(let i=0;i<4;i++){
+        ctx.fillStyle='rgba(10,20,15,0.85)';
+        ctx.beginPath(); ctx.arc(W*0.55+i*16,baseY-42,5,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='rgba(0,60,20,0.2)';
+        ctx.beginPath(); ctx.arc(W*0.55+i*16+2,baseY-44,2,0,Math.PI*2); ctx.fill();
+      }
+      break;
+
+    case 'room_623':
+      // The impossible door — center, glowing faintly purple
+      ctx.save();
+      const dGlow=ctx.createRadialGradient(W/2,H*0.38,0,W/2,H*0.38,90);
+      dGlow.addColorStop(0,`rgba(60,20,100,${0.12+Math.sin(t*1.8)*0.05})`);
+      dGlow.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=dGlow; ctx.fillRect(0,0,W,H);
+      // Door itself (over the regular one)
+      ctx.fillStyle='rgba(6,4,14,0.98)';
+      ctx.fillRect(W*0.4,H*0.17,W*0.2,H*0.35);
+      ctx.strokeStyle=`rgba(80,30,150,${0.3+Math.sin(t*2)*0.12})`;
+      ctx.lineWidth=1.5; ctx.strokeRect(W*0.4,H*0.17,W*0.2,H*0.35);
+      // Warm handle glow
+      ctx.fillStyle=`rgba(180,120,60,${0.2+Math.sin(t*2.5)*0.1})`;
+      ctx.beginPath(); ctx.arc(W*0.59,H*0.35,5,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+      break;
+
+    case 'hidden_lab':
+      // Lab equipment wall
+      ctx.save(); ctx.globalAlpha=0.4;
+      for(let i=0;i<5;i++){
+        const ex=W*0.12+i*W*0.17;
+        ctx.fillStyle='rgba(14,16,30,0.8)';
+        ctx.fillRect(ex,baseY-90,36,90);
+        const on=Math.sin(t*2.5+i)>0;
+        ctx.fillStyle=on?'rgba(0,180,80,0.5)':'rgba(160,30,0,0.4)';
+        ctx.beginPath(); ctx.arc(ex+18,baseY-85,4,0,Math.PI*2); ctx.fill();
+        // Oscilloscope lines
+        if(on){
+          ctx.strokeStyle='rgba(0,200,80,0.2)'; ctx.lineWidth=1;
+          for(let j=0;j<4;j++){
+            ctx.beginPath(); ctx.moveTo(ex+4,baseY-60+j*12);
+            ctx.lineTo(ex+4+8,baseY-60+j*12-Math.sin(t*3+j)*6);
+            ctx.lineTo(ex+4+16,baseY-60+j*12+Math.sin(t*3+j+1)*6);
+            ctx.lineTo(ex+4+24,baseY-60+j*12); ctx.stroke();
+          }
+        }
+      }
+      // File wall
+      for(let r=0;r<5;r++){
+        ctx.fillStyle=['rgba(60,40,30,0.35)','rgba(30,30,60,0.35)','rgba(60,30,30,0.35)'][r%3];
+        ctx.fillRect(W*0.86,H*0.18+r*28,W*0.1,22);
+      }
+      ctx.restore();
+      break;
+
+    case 'basement':
+      // Cell bars
+      ctx.save(); ctx.globalAlpha=0.5;
+      ctx.strokeStyle='rgba(40,28,22,0.7)'; ctx.lineWidth=3;
+      for(let i=0;i<6;i++){
+        ctx.beginPath(); ctx.moveTo(W*0.3+i*32,H*0.2); ctx.lineTo(W*0.3+i*32,baseY-10); ctx.stroke();
+      }
+      ctx.strokeRect(W*0.28,H*0.2,W*0.45,baseY-H*0.2-10);
+      // Survivor — barely visible
+      ctx.globalAlpha=0.25;
+      ctx.fillStyle='rgba(160,140,120,0.6)';
+      ctx.fillRect(W*0.48,H*0.45,20,65);
+      ctx.beginPath(); ctx.arc(W*0.48+10,H*0.42,12,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+      break;
+  }
+}
+
+function drawMarcus(t){
+  // Third-person Marcus — bottom center, slightly left (RE camera style)
+  const mx=W*0.42, my=H*0.97;
+  const bob=Math.sin(t*2.5)*2;
+
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=20;
+
+  // Shadow on floor
+  ctx.fillStyle='rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(mx+12,my-2,26,6,0,0,Math.PI*2); ctx.fill();
+
+  // Coat — dark, trench coat style (Sylvain's design: dark coat, tired detective)
+  ctx.fillStyle='rgba(18,20,24,0.92)';
+  // Body
+  ctx.fillRect(mx-14, my-90, 28, 60);
+  // Coat flaps
+  ctx.fillRect(mx-18, my-75, 8, 45);
+  ctx.fillRect(mx+10, my-75, 8, 45);
+  // Lapels
+  ctx.fillStyle='rgba(22,25,30,0.8)';
+  ctx.fillRect(mx-10,my-86,6,20);
+  ctx.fillRect(mx+4,my-86,6,20);
+
+  // Shirt / tie
+  ctx.fillStyle='rgba(30,35,45,0.7)';
+  ctx.fillRect(mx-4,my-85,8,18);
+  ctx.fillStyle='rgba(25,20,20,0.6)';
+  ctx.fillRect(mx-1,my-84,2,16);
+
+  // Legs / trousers
+  ctx.fillStyle='rgba(15,18,22,0.88)';
+  ctx.fillRect(mx-10,my-30,9,30);
+  ctx.fillRect(mx+1,my-30,9,30);
+
+  // Shoes
+  ctx.fillStyle='rgba(12,12,12,0.9)';
+  ctx.fillRect(mx-12,my-4,11,5); ctx.fillRect(mx+1,my-4,11,5);
+
+  // Head (tired, baggy eyes as per Sylvain's design)
+  ctx.fillStyle='rgba(60,50,44,0.85)';
+  ctx.beginPath(); ctx.ellipse(mx+4,my-96,11,13,0,0,Math.PI*2); ctx.fill();
+  // Hair — dark
+  ctx.fillStyle='rgba(20,18,16,0.9)';
+  ctx.fillRect(mx-6,my-108,22,14);
+  // Eyes — dark/baggy
+  ctx.fillStyle='rgba(8,8,12,0.9)';
+  ctx.fillRect(mx-2,my-99,5,3);
+  ctx.fillRect(mx+5,my-99,5,3);
+  // Undereye shadows (exhaustion, Sylvain's design)
+  ctx.fillStyle='rgba(20,15,25,0.5)';
+  ctx.fillRect(mx-3,my-97,6,2); ctx.fillRect(mx+4,my-97,6,2);
+
+  // LEFT arm — flashlight
+  ctx.fillStyle='rgba(18,20,24,0.88)';
+  ctx.fillRect(mx-22,my-80,8,32);
+  // Flashlight
+  ctx.fillStyle='rgba(55,55,50,0.85)';
+  ctx.fillRect(mx-26,my-68,14,6);
+  // Flashlight beam cone
+  const beamA=0.07+Math.sin(t*7)*0.03;
+  const beam=ctx.createRadialGradient(mx-22+3,my-66,0,mx-22+3,my-66,120);
+  beam.addColorStop(0,`rgba(220,230,200,${beamA})`);
+  beam.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=beam; ctx.fillRect(mx-100,my-130,140,110);
+
+  // RIGHT arm — gun holstered (hand near hip, Sylvain's design)
+  ctx.fillStyle='rgba(18,20,24,0.88)';
+  ctx.fillRect(mx+14,my-82,8,30);
+  ctx.fillStyle='rgba(22,20,18,0.7)';
+  ctx.fillRect(mx+18,my-56,10,16); // holstered gun
+
+  ctx.restore();
+}
+
+function drawGhost(t){
+  // Ghost patient — peripheral vision, human-like but distorted (Sylvain's design)
+  const insane = G.sanity < 60;
+  const alpha = insane
+    ? 0.10+Math.sin(t*3)*0.06
+    : 0.04+Math.sin(t*2)*0.02;
+
+  const gx = W*0.76+Math.sin(t*0.3)*12;
+  const gy = H*0.28;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Blurred / distorted body (hospital gown, Sylvain's design: pale, distorted limbs, blurred face)
+  ctx.filter='blur(2px)';
+
+  // Gown — dirty white
+  ctx.fillStyle='rgba(190,185,175,0.7)';
+  ctx.fillRect(gx-12,gy+20,24,60);
+
+  // Arms — distorted/elongated
+  ctx.fillRect(gx-26,gy+22,14,50);
+  ctx.fillRect(gx+12,gy+22,18,55);
+
+  // Head — blurred face
+  ctx.beginPath(); ctx.arc(gx,gy+10,14,0,Math.PI*2);
+  ctx.fillStyle='rgba(200,195,185,0.6)'; ctx.fill();
+
+  // Face blur — just dark voids where eyes should be
+  ctx.fillStyle='rgba(0,0,0,0.6)';
+  ctx.fillRect(gx-7,gy+6,6,5); ctx.fillRect(gx+1,gy+6,6,5);
+
+  // Blood — Sylvain's design: bloody
+  ctx.fillStyle='rgba(100,0,0,0.4)';
+  ctx.fillRect(gx-4,gy+28,3,30);
+  ctx.fillRect(gx+8,gy+18,3,20);
+
+  ctx.restore();
+}
+
+function drawRoomDetails(rm,t){
+  // Blood smear in OR
+  if(G.room==='operating_room'){
+    ctx.save(); ctx.globalAlpha=0.18;
+    ctx.fillStyle='#5a0000';
+    ctx.beginPath(); ctx.ellipse(W*0.22,H*0.75,60,12,-0.4,0,Math.PI*2); ctx.fill();
+    for(let i=0;i<5;i++){
+      ctx.beginPath(); ctx.arc(W*0.18+i*22,H*0.72+i*3,5+i,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // Static noise in stairwell
+  if(G.room==='basement_stairs'){
+    for(let i=0;i<40;i++){
+      if(Math.random()>0.6){
+        ctx.fillStyle=`rgba(255,255,255,${Math.random()*0.04})`;
+        ctx.fillRect(Math.random()*W, Math.random()*H, Math.random()*4+1, 1);
+      }
+    }
+  }
+  // Heartbeat red pulse in stairwell
+  if(G.room==='basement_stairs'||G.room==='basement'){
+    const hb=Math.abs(Math.sin(t*1.4));
+    ctx.fillStyle=`rgba(60,0,0,${hb*0.08})`;
+    ctx.fillRect(0,0,W,H);
+  }
+}
+
+// ════════════════════════════════════════════════════
+//  MAIN LOOP
+// ════════════════════════════════════════════════════
+
+function loop(){
+  if(G.started&&!G.over){ renderScene(); }
+  else if(!G.started){ renderTitleBg(); }
+  F++;
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ════════════════════════════════════════════════════
+//  GAME LOGIC
+// ════════════════════════════════════════════════════
+
+function showMsg(text,cat='OBSERVATION',ms=5500){
+  const box=document.getElementById('msgbox');
+  document.getElementById('msg-cat').textContent=cat;
+  document.getElementById('msg-body').textContent=text;
+  box.style.display='block';
+  clearTimeout(G.msgTimer);
+  G.msgTimer=setTimeout(()=>{ box.style.display='none'; },ms);
+}
+
+function updateHUD(){
+  const rm=ROOMS[G.room];
+  document.getElementById('location').textContent=rm.name;
+  document.getElementById('hfill').style.width=G.health+'%';
+  document.getElementById('sfill').style.width=G.sanity+'%';
+  document.getElementById('hval').textContent=G.health;
+  document.getElementById('sval').textContent=G.sanity;
+  const an=document.getElementById('ammo-num');
+  an.textContent=G.ammo;
+  an.className=G.ammo===0?'empty':G.ammo<=3?'critical':'';
+  document.getElementById('alert-band').style.display=rm.threat>=2?'block':'none';
+}
+
+function move(dir){
+  if(!G.started||G.over) return;
+  const rm=ROOMS[G.room];
+  const dest=rm.connections[dir]||rm.connections[{north:'up',south:'down'}[dir]||dir];
+  // also check up/down mapped from dir
+  const finalDest=rm.connections[dir];
+  if(!finalDest){
+    showMsg('No passage that way. The building blocks you — wall, rubble, or something else entirely.','BLOCKED',3000);
+    return;
+  }
+  G.room=finalDest; G.visited.add(finalDest); G.turnCount++;
+  const nr=ROOMS[finalDest];
+  if(!nr){ showMsg('Exit reached.','SYSTEM',2000); return; }
+
+  showMsg(nr.desc,'ENTERING AREA',7000);
+
+  // Sanity drain
+  if(nr.fog>0.75) G.sanity=Math.max(0,G.sanity-5);
+  if(nr.threat>=2) G.sanity=Math.max(0,G.sanity-4);
+  if(nr.threat>=3){ G.health=Math.max(5,G.health-7); flashBlood(); }
+
+  // Ghost encounter
+  if(nr.ghost&&!G.ghostSeen){
+    G.ghostSeen=true; G.sanity=Math.max(0,G.sanity-18);
+    flashGhost();
+    setTimeout(()=>showMsg('A figure in a hospital gown stands in the corner. It turns. Its face is wrong — blurred, too pale. It says one word: "Echo." Then it is simply gone. The floor it stood on is warm.','PARANORMAL EVENT',8000),1500);
+  }
+
+  // Room 623 specific
+  if(finalDest==='room_623'){
+    setTimeout(()=>showMsg('The blueprint shows a wall here. There is a door instead. The handle is warm. It opens inward. Something has been waiting for you specifically.','ANOMALY',6000),2000);
+  }
+
+  // Hidden lab win check
+  if(finalDest==='hidden_lab') checkWin();
+  if(finalDest==='exit_point'){ triggerEnding('escape'); return; }
+
+  if(G.sanity<=0){ triggerEnding('insane'); return; }
+  if(G.health<=0){ triggerEnding('dead'); return; }
+  updateHUD();
+}
+
+function examineRoom(){
+  if(!G.started||G.over) return;
+  const rm=ROOMS[G.room];
+  showMsg(rm.desc,'EXAMINATION',7000);
+  if(rm.fog>0.8){ G.sanity=Math.max(0,G.sanity-2); updateHUD(); }
+}
+
+function collectEvidence(){
+  if(!G.started||G.over) return;
+  const rm=ROOMS[G.room];
+  const left=rm.items.filter(id=>!G.evidence.includes(id));
+  if(left.length===0){ showMsg('You have already documented everything of value in this area.','EVIDENCE',3000); return; }
+  const id=left[0]; G.evidence.push(id);
+  const ev=EVIDENCE[id];
+  if(id==='ammo_box'){
+    G.ammo+=8;
+    showMsg(`FOUND: ${ev.title} — You reload immediately. +8 rounds.`,'SUPPLY FOUND',3000);
+  } else {
+    showMsg(`DOCUMENTED: ${ev.title} — "${ev.text.substring(0,110)}..."`,'EVIDENCE COLLECTED',6500);
+  }
+  if(!G.hinted&&G.evidence.length>=5){
+    G.hinted=true;
+    setTimeout(()=>showMsg('You have enough to understand the shape of it. Program Echo. A federal program. The hidden lab must be inside this building. Keep going.','CASE DEVELOPMENT',7000),4500);
+  }
+  if(G.room==='hidden_lab') checkWin();
+  updateHUD();
+}
+
+function toggleEvidence(){
+  if(!G.started||G.over) return;
+  const p=document.getElementById('ev-panel');
+  const open=p.style.display==='flex';
+  p.style.display=open?'none':'flex';
+  if(!open) buildEvidencePanel();
+}
+
+function buildEvidencePanel(){
+  const list=document.getElementById('ev-list');
+  const cnt=document.getElementById('ev-count');
+  cnt.textContent=`${G.evidence.length} OF ${Object.keys(EVIDENCE).length} ITEMS DOCUMENTED`;
+  if(!G.evidence.length){
+    list.innerHTML='<p style="color:#0d1820;font-size:10px;letter-spacing:3px;padding:20px 0;">NO EVIDENCE — BEGIN INVESTIGATION</p>';
+    return;
+  }
+  list.innerHTML=G.evidence.map(id=>{
+    const e=EVIDENCE[id]; if(!e) return '';
+    return `<div class="ev-card"><h4>${e.title}</h4><p>${e.text}</p></div>`;
+  }).join('');
+}
+
+function shoot(){
+  if(!G.started||G.over) return;
+  if(G.ammo<=0){ showMsg('Empty. The hammer clicks. No rounds left. Stealth is now your only option.','WEAPON',4000); return; }
+  const rm=ROOMS[G.room]; G.ammo--;
+  if(rm.threat>=2){
+    if(Math.random()<0.55){
+      showMsg('The shot tears through shadow. Something retreats — fast, wrong, not entirely physical. For now, quiet.','COMBAT',4000);
+      G.sanity=Math.min(100,G.sanity+5);
+    } else {
+      showMsg('The round hits nothing. Whatever it was — was never fully here. You wasted a shot. Your hands are shaking.','COMBAT',4000);
+      G.sanity=Math.max(0,G.sanity-7);
+    }
+  } else {
+    showMsg('You fire into shadows. The gunshot is swallowed by the walls. Wasteful. Your nerves are fraying.','WEAPON',4000);
+    G.sanity=Math.max(0,G.sanity-5);
+  }
+  if(G.sanity<=0) triggerEnding('insane');
+  updateHUD();
+}
+
+function checkWin(){
+  const key=['echo_manifest','final_file','program_echo_fragment','personal_diary'];
+  const has=key.filter(id=>G.evidence.includes(id));
+  if(has.length>=3&&G.room==='hidden_lab'){
+    setTimeout(()=>triggerEnding('escape'),2000);
+    return;
+  }
+  if(G.evidence.includes('survivor_recording')||G.evidence.includes('hidden_files')){
+    showMsg("The survivor's testimony. The archive. You have what you need to expose this. Find the exit — Level B, east corridor. Don't stop.",'CRITICAL ALERT',7000);
+  }
+}
+
+// ════════════════════════════════════════════════════
+//  EFFECTS
+// ════════════════════════════════════════════════════
+
+function flashFlicker(){
+  const e=document.getElementById('flicker');
+  e.style.opacity='1';
+  setTimeout(()=>{e.style.opacity='0';},55+Math.random()*80);
+}
+function flashBlood(){
+  const e=document.getElementById('bloodscreen');
+  e.style.opacity='1';
+  setTimeout(()=>{e.style.opacity='0';},400);
+}
+function flashGhost(){
+  const e=document.getElementById('ghostpulse');
+  e.style.opacity='1';
+  setTimeout(()=>{e.style.opacity='0';},250);
+}
+
+// Ambient threat flickers
+setInterval(()=>{
+  if(!G.started||G.over) return;
+  const rm=ROOMS[G.room];
+  if(rm.threat>=2&&Math.random()<0.28){ randomThreat(); }
+  else if(rm.fog>0.8&&Math.random()<0.12){ flashFlicker(); G.sanity=Math.max(0,G.sanity-1); updateHUD(); }
+},11000);
+
+function randomThreat(){
+  const msgs=[
+    "The lights die completely. In total darkness you hear breathing — deliberate, close. Then the lights return. Nothing is there.",
+    "A door slams deep in the building. The nearest handle turns slowly from the other side. Stops. Then turns back.",
+    "Your reflection in a broken window doesn't move when you move. It turns its head and looks directly at you.",
+    "Someone whispers your name. Twice. Clearly. From directly behind you. Nothing is there when you turn.",
+    "The hallway looks different. Longer. The door you came through is gone. Then it reappears. The building tested you.",
+    "A phone rings somewhere distant. When it stops, a voice says: 'Room 623, Detective. You're expected.'"
+  ];
+  showMsg(msgs[Math.floor(Math.random()*msgs.length)],'ANOMALY',5500);
+  G.health=Math.max(5,G.health-8);
+  G.sanity=Math.max(0,G.sanity-9);
+  flashFlicker(); if(Math.random()<0.5) flashGhost();
+  if(G.sanity<=0) triggerEnding('insane');
+  if(G.health<=0) triggerEnding('dead');
+  updateHUD();
+}
+
+// ════════════════════════════════════════════════════
+//  ENDINGS
+// ════════════════════════════════════════════════════
+
+function triggerEnding(type){
+  if(G.over) return; G.over=true;
+  const bo=document.getElementById('blackout'); bo.style.opacity='1';
+  setTimeout(()=>{
+    document.getElementById('hud').style.display='none';
+    const s=document.getElementById('end-screen');
+    s.style.display='flex';
+    document.getElementById('end-stats').textContent=`${G.evidence.length} ITEMS · ${G.turnCount} AREAS · ${G.health}% HEALTH`;
+    const et=document.getElementById('end-title'), eb=document.getElementById('end-text');
+    if(type==='escape'){
+      et.style.color='#8b0000'; et.textContent='CASE CLOSED — PARTIALLY';
+      eb.textContent=`Detective Marcus Hale exits at 5:44 AM with ${G.evidence.length} items of evidence. Enough to expose Program Echo. Enough to name the federal agency. 41 people are out there living lives they didn't choose — and they don't know it.\n\nThree days later, a letter arrives with no return address. Inside: a photograph of Marcus inside the hospital, in a room he has no memory of entering. On the back, in his own handwriting: SUBJECT 48 — PROCESSING COMPLETE. STAND BY.`;
+    } else if(type==='insane'){
+      et.style.color='#2a1070'; et.textContent='CONSUMED';
+      eb.textContent="Detective Marcus Hale was reported missing on October 9th. Security footage shows him entering the hospital at 11:22 PM. He does not exit. A search team found his badge, his weapon, and his case notes — but not Marcus. Alongside them: a freshly completed intake form for Subject 48. The file was sealed. The case was closed.";
+    } else {
+      et.style.color='#1a2535'; et.textContent='INSUFFICIENT';
+      eb.textContent=`Marcus exits before dawn. Alive, with ${G.evidence.length} items — not enough without the Echo manifest. Not enough without the federal link. The hospital is demolished six weeks later. Whatever is in the sublevel is buried under concrete. A new detective is assigned six months later to investigate Marcus's abandoned case. She enters the hospital alone.`;
+    }
+  },950);
+}
+
+// ════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════
+
+function startGame(){
+  G.started=true;
+  document.getElementById('title-screen').style.display='none';
+  document.getElementById('hud').style.display='block';
+  showMsg(ROOMS[G.room].desc,'ENTERING AREA',7000);
+  updateHUD();
+}
+
+function restartGame(){
+  G={
+    started:true,over:false,room:'entrance',
+    health:100,sanity:100,ammo:12,
+    evidence:[],visited:new Set(['entrance']),
+    ghostSeen:false,turnCount:0,hinted:false,msgTimer:null
+  };
+  document.getElementById('end-screen').style.display='none';
+  document.getElementById('blackout').style.opacity='0';
+  document.getElementById('hud').style.display='block';
+  showMsg(ROOMS[G.room].desc,'ENTERING AREA',7000);
+  updateHUD();
+}
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(!G.started) return;
+  const k=e.key;
+  if(k==='ArrowUp'||k==='w'||k==='W') move('north');
+  else if(k==='ArrowDown'||k==='s'||k==='S') move('south');
+  else if(k==='ArrowLeft'||k==='a'||k==='A') move('west');
+  else if(k==='ArrowRight'||k==='d'||k==='D') move('east');
+  else if(k==='q'||k==='Q') move('up');
+  else if(k==='z'||k==='Z') move('down');
+  else if(k==='e'||k==='E') collectEvidence();
+  else if(k==='r'||k==='R') examineRoom();
+  else if(k==='f'||k==='F') toggleEvidence();
+  else if(k===' '){ e.preventDefault(); shoot(); }
+});
+</script>
+</body>
+</html>
